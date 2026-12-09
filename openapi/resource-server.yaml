@@ -120,7 +120,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/incoming-payment'
-                      additionalProperties: false
               examples:
                 forward pagination:
                   value:
@@ -581,7 +580,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/incoming-payment'
-                additionalProperties: false
               examples:
                 Completed Incoming Payment:
                   value:

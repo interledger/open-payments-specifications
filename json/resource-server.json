@@ -152,8 +152,7 @@
                     "result": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/incoming-payment",
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/incoming-payment"
                       }
                     }
                   }
@@ -823,8 +822,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/incoming-payment",
-                  "additionalProperties": false
+                  "$ref": "#/components/schemas/incoming-payment"
                 },
                 "examples": {
                   "Completed Incoming Payment": {
