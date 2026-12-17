@@ -1427,7 +1427,7 @@
           },
           "payeeName": {
             "type": "string",
-            "description": "Name of the payee that the browser displays to the RO. If known to the AS, it SHOULD be the `publicName` of the payee's wallet address. The AS MUST NOT use client-supplied values such as `display.name`, as the client might not be the receiver."
+            "description": "Name of the payee that the browser displays to the RO. If known to the AS, it SHOULD be the `publicName` of the receiver's wallet address."
           },
           "payeeOrigin": {
             "type": "string",
