@@ -996,9 +996,7 @@ components:
         payeeName:
           type: string
           description: |-
-            Name of the payee that the browser displays to the RO. If present, it MUST be the `publicName` of the payee's wallet address, which the AS fetches from the wallet address server itself: the wallet address of the incoming payment in `limits.receiver` if the grant fixes a receiver, otherwise the client instance's wallet address. The AS MUST NOT use client-supplied values such as `display.name`, because they are not verified.
-
-            If that wallet address has no `publicName`, the AS omits `payeeName`.
+            Name of the payee that the browser displays to the RO. If known to the AS, it SHOULD be the `publicName` of the payee's wallet address. The AS MUST NOT use client-supplied values such as `display.name`, as the client might not be the receiver.
         payeeOrigin:
           type: string
           format: uri
