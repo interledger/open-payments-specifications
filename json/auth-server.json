@@ -94,6 +94,39 @@
                       }
                     }
                   },
+                  "Interaction instructions (SPC with redirect fallback)": {
+                    "value": {
+                      "interact": {
+                        "spc": {
+                          "challenge": "dGhpcy1pcy1hLXJhbmRvbS1jaGFsbGVuZ2UtdmFsdWU",
+                          "rpId": "wallet.interledger-test.dev",
+                          "credentialIds": [
+                            "AbCdEfGhIjKlMnOpQrStUv"
+                          ],
+                          "instrument": {
+                            "displayName": "Alice's Wallet Account",
+                            "icon": "https://wallet.interledger-test.dev/icon.png"
+                          },
+                          "payeeName": "Bob's Shop",
+                          "payeeOrigin": "https://shop.example.com",
+                          "total": {
+                            "currency": "USD",
+                            "value": "5.00"
+                          },
+                          "timeout": 60000
+                        },
+                        "redirect": "https://auth.interledger-test.dev/4CF492MLVMSW9MKMXKHQ",
+                        "finish": "4105340a-05eb-4290-8739-f9e2b463bfa7"
+                      },
+                      "continue": {
+                        "access_token": {
+                          "value": "33OMUKMKSKU80UPRY5NM"
+                        },
+                        "uri": "https://auth.interledger-test.dev/continue/4CF492MLVMSW9MKMXKHQ",
+                        "wait": 30
+                      }
+                    }
+                  },
                   "Grant": {
                     "value": {
                       "access_token": {
@@ -171,6 +204,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/error-invalid-client"
+                    },
+                    {
+                      "$ref": "#/components/schemas/error-invalid-interaction"
                     }
                   ]
                 }
@@ -279,6 +315,45 @@
                         "method": "redirect",
                         "uri": "https://webmonetization.org/return/876FGRD8VC",
                         "nonce": "4edb2194-dbdf-46bb-9397-d5fd57b7c8a7"
+                      }
+                    }
+                  }
+                },
+                "Grant request with SPC interaction and redirect fallback": {
+                  "value": {
+                    "access_token": {
+                      "access": [
+                        {
+                          "type": "outgoing-payment",
+                          "actions": [
+                            "create",
+                            "read"
+                          ],
+                          "identifier": "https://ilp.interledger-test.dev/alice",
+                          "limits": {
+                            "receiver": "https://ilp.interledger-test.dev/incoming-payments/45a0d0ee-26dc-4c66-89e0-01fbf93156f7",
+                            "debitAmount": {
+                              "value": "500",
+                              "assetCode": "USD",
+                              "assetScale": 2
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "client": "https://shop.example.com/.well-known/pay",
+                    "interact": {
+                      "start": [
+                        "spc",
+                        "redirect"
+                      ],
+                      "spc": {
+                        "origin": "https://shop.example.com"
+                      },
+                      "finish": {
+                        "method": "redirect",
+                        "uri": "https://shop.example.com/return/876FGRD8VC",
+                        "nonce": "2b8f6f3e-5c1d-4a7e-9e0b-3d6c1a9f7e42"
                       }
                     }
                   }
@@ -545,6 +620,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/error-invalid-client"
+                    },
+                    {
+                      "$ref": "#/components/schemas/error-invalid-interaction"
                     }
                   ]
                 }
@@ -600,12 +678,24 @@
                   "value": {
                     "interact_ref": "ad82597c-bbfa-4eb0-b72e-328e005b8689"
                   }
+                },
+                "SPC passkey assertion": {
+                  "value": {
+                    "spc": {
+                      "id": "AbCdEfGhIjKlMnOpQrStUv",
+                      "response": {
+                        "clientDataJSON": "eyJ0eXBlIjoicGF5bWVudC5nZXQiLCJjaGFsbGVuZ2UiOiJkR2hwY3kxcGN5MWhMWEpoYm1SdmJTMWphR0ZzYkdWdVoyVXRkbUZzZFdVIiwib3JpZ2luIjoiaHR0cHM6Ly9zaG9wLmV4YW1wbGUuY29tIg...",
+                        "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2M...",
+                        "signature": "MEUCIQDx..."
+                      }
+                    }
+                  }
                 }
               }
             }
           }
         },
-        "description": "Continue a grant request during or after user interaction.",
+        "description": "Continue a grant request during or after user interaction.\n\nThe client instance sends either an `interact_ref` (for the `redirect` interaction method) or an `spc` object (for the `spc` interaction method). Receiving an `interact_ref` does not by itself mean the grant is approved: the AS MUST only issue the access token if the interaction has been completed, and MUST return the pending-interaction response otherwise.",
         "tags": [
           "grant"
         ]
@@ -812,13 +902,45 @@
         ]
       },
       "continuation-request": {
+        "title": "Continuation request",
         "type": "object",
-        "properties": {
-          "interact_ref": {
-            "type": "string",
-            "description": "The interaction reference generated for this\ninteraction by the AS."
+        "description": "Continues a grant request. Exactly one of the variants applies; a request MUST NOT carry both `interact_ref` and `spc`.",
+        "oneOf": [
+          {
+            "title": "Redirect interaction reference",
+            "type": "object",
+            "description": "Continues the grant after a `redirect` interaction.",
+            "properties": {
+              "interact_ref": {
+                "type": "string",
+                "description": "The interaction reference generated for this\ninteraction by the AS.\nDoes not imply that the grant has been approved."
+              }
+            },
+            "required": [
+              "interact_ref"
+            ]
+          },
+          {
+            "title": "SPC assertion",
+            "type": "object",
+            "description": "Continues the grant after an `spc` interaction.",
+            "properties": {
+              "spc": {
+                "$ref": "#/components/schemas/spc-assertion",
+                "description": "The passkey assertion from the `spc` interaction.\n\nThe RO's passkey is registered at, and its public key stored by, the identity provider (IdP) that authenticates the RO, not necessarily by the AS. The AS MUST verify the assertion (itself, or by asking the IdP) following the assertion verification steps of the [SPC specification](https://www.w3.org/TR/secure-payment-confirmation/), which extend the WebAuthn authentication assertion verification. In particular, the AS MUST check that:\n\n- the credential `id` is one of the `credentialIds` offered for this grant, and the signature verifies against the public key stored at the IdP for that credential\n- `clientDataJSON.type` is `payment.get`\n- `clientDataJSON.challenge` matches the challenge issued for this grant, and that challenge has not expired or been used before\n- `clientDataJSON.payment.topOrigin` equals the `origin` the client instance declared in `interact.spc`\n- `clientDataJSON.origin` equals `clientDataJSON.payment.topOrigin`, or the `frameOrigin` the client instance declared in `interact.spc`\n- `clientDataJSON.payment.rpId` matches the issued `rpId`, and the RP ID hash in `authenticatorData` matches the SHA-256 hash of that `rpId`\n- `clientDataJSON.payment.total`, `payeeName`, `payeeOrigin` and `instrument` match the values the AS issued for this grant, so the RO approved exactly what the AS asked the browser to show\n- the user present (UP) and user verified (UV) flags are set in `authenticatorData`\n\nIf any check fails, the AS responds with an `invalid_interaction` error.\n\nThe browser sets `origin` and `topOrigin` from the page that actually ran the SPC flow, and the passkey signs them. The origin checks therefore confirm the origin the client instance declared in the grant request: a client instance that declares an origin other than the one it runs SPC on fails verification. This ensures that the `payeeOrigin` the browser displayed to the RO is the site the RO was on."
+              }
+            },
+            "required": [
+              "spc"
+            ]
+          },
+          {
+            "title": "Polling",
+            "type": "object",
+            "description": "An empty body, to poll for the state of the grant during a pending interaction.",
+            "maxProperties": 0
           }
-        }
+        ]
       },
       "amount": {
         "title": "amount",
@@ -1064,7 +1186,7 @@
           },
           "wait": {
             "type": "integer",
-            "description": "The amount of time in integer seconds the client instance MUST wait after receiving this request continuation response and calling the continuation URI."
+            "description": "The amount of time in integer seconds the client instance MUST wait after receiving this request continuation response and calling the continuation URI. This does not apply to a continuation request that carries an `spc` assertion, which the client instance sends as soon as the browser returns it; `wait` then only applies to polling, for example after falling back to `redirect`."
           }
         },
         "required": [
@@ -1074,11 +1196,28 @@
       },
       "interact-request": {
         "title": "interact",
+        "description": "The client instance declares the parameters for interaction methods that it can support using the interact field. Use the redirect variant when the RO is sent to the AS (optionally with a `finish` callback), the SPC variant when the RO confirms with a passkey in the client instance's own page, and the SPC with redirect fallback variant to offer both.\n\n`spc` is an interaction start mode defined by Open Payments; it is not one of the start modes defined by GNAP. It is only available for grant requests that include an `outgoing-payment` access item and no other interactive grant types. For any other grant request, the AS MUST NOT offer `spc` and handles the request as if it had refused `spc` (see the SPC payment parameters).\n\nSPC is only available in some browsers, and the RO can decline it or choose another way to verify in the browser dialog. A client instance that wants to use SPC SHOULD therefore request both `spc` and `redirect` (with a `finish` object) rather than `spc` alone. The order of the values in `start` carries no meaning; the client instance decides which interaction to try first. Before calling `request.show()`, it SHOULD check that the browser supports SPC (e.g. with `request.canMakePayment()`). If SPC is unavailable or does not complete, it falls back to the `redirect` interaction the AS returned for the same grant.",
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/interact-request-redirect"
+          },
+          {
+            "$ref": "#/components/schemas/interact-request-spc-redirect"
+          },
+          {
+            "$ref": "#/components/schemas/interact-request-spc"
+          }
+        ]
+      },
+      "interact-request-redirect": {
+        "title": "Redirect interaction",
         "type": "object",
         "properties": {
           "start": {
             "type": "array",
             "description": "Indicates how the client instance can start an interaction.",
+            "minItems": 1,
+            "uniqueItems": true,
             "items": {
               "type": "string",
               "enum": [
@@ -1087,41 +1226,135 @@
             }
           },
           "finish": {
-            "type": "object",
-            "description": "Indicates how the client instance can receive an indication that interaction has finished at the AS.",
-            "properties": {
-              "method": {
-                "type": "string",
-                "enum": [
-                  "redirect"
-                ],
-                "description": "The callback method that the AS will use to contact the client instance."
-              },
-              "uri": {
-                "type": "string",
-                "format": "uri",
-                "description": "Indicates the URI that the AS will either send the RO to after interaction or send an HTTP POST request."
-              },
-              "nonce": {
-                "type": "string",
-                "description": "Unique value to be used in the calculation of the \"hash\" query parameter sent to the callback URI, must be sufficiently random to be unguessable by an attacker.  MUST be generated by the client instance as a unique value for this request."
-              }
-            },
-            "required": [
-              "method",
-              "uri",
-              "nonce"
-            ]
+            "$ref": "#/components/schemas/interact-finish"
           }
         },
         "required": [
           "start"
-        ],
-        "description": "The client instance declares the parameters for interaction methods that it can support using the interact field."
+        ]
+      },
+      "interact-request-spc-redirect": {
+        "title": "SPC interaction with redirect fallback",
+        "type": "object",
+        "description": "Requests interaction via Secure Payment Confirmation, with a `redirect` interaction as fallback. Only valid for grant requests that include an `outgoing-payment` access item. This is the RECOMMENDED way to request SPC.",
+        "properties": {
+          "start": {
+            "type": "array",
+            "description": "Indicates how the client instance can start an interaction. MUST include both `spc` and `redirect`. The order of the values carries no meaning.",
+            "minItems": 2,
+            "uniqueItems": true,
+            "allOf": [
+              {
+                "contains": {
+                  "const": "spc"
+                }
+              },
+              {
+                "contains": {
+                  "const": "redirect"
+                }
+              }
+            ],
+            "items": {
+              "type": "string",
+              "enum": [
+                "redirect",
+                "spc"
+              ]
+            }
+          },
+          "finish": {
+            "$ref": "#/components/schemas/interact-finish"
+          },
+          "spc": {
+            "$ref": "#/components/schemas/interact-request-spc-origins",
+            "description": "Declares the origin of the page that will run the SPC flow."
+          }
+        },
+        "required": [
+          "start",
+          "spc"
+        ]
+      },
+      "interact-request-spc": {
+        "title": "SPC interaction",
+        "type": "object",
+        "description": "Requests interaction via Secure Payment Confirmation only. Only valid for grant requests that include an `outgoing-payment` access item. No `finish` is needed, because the client instance sends the passkey assertion in the continuation request. Without a `redirect` fallback, the client instance has to start a new grant request if SPC is unavailable or fails, so the SPC with redirect fallback variant is RECOMMENDED instead.",
+        "properties": {
+          "start": {
+            "type": "array",
+            "description": "Indicates how the client instance can start an interaction.",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "spc"
+              ]
+            }
+          },
+          "spc": {
+            "$ref": "#/components/schemas/interact-request-spc-origins",
+            "description": "Declares the origin of the page that will run the SPC flow."
+          }
+        },
+        "required": [
+          "start",
+          "spc"
+        ]
+      },
+      "interact-request-spc-origins": {
+        "title": "SPC origins",
+        "type": "object",
+        "description": "Origins of the client instance's page that will run the SPC flow.\n\nThe AS cannot tell from the client instance's wallet address, `display.uri` or `finish.uri` which web origin the client instance runs on, so the client instance declares it here. The AS does not need to trust this declaration when it receives it: it displays `origin` to the RO as `payeeOrigin`, and on continuation checks that the browser ran the SPC flow on that origin (see the continuation request). A wrong declaration therefore makes verification fail rather than mislead the RO.",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "format": "uri",
+            "description": "Origin (scheme, host and optional port, without path) of the top-level page that runs the SPC flow, e.g. `https://shop.example.com`. The AS uses it as `payeeOrigin` and compares it with `clientDataJSON.payment.topOrigin`. MUST use the `https` scheme."
+          },
+          "frameOrigin": {
+            "type": "string",
+            "format": "uri",
+            "description": "Origin of the iframe that calls the Payment Request API if it differs from `origin`, e.g. a payment service provider's checkout embedded in a merchant's page. The AS compares it with `clientDataJSON.origin`. If absent, `clientDataJSON.origin` MUST equal `origin`. MUST use the `https` scheme."
+          }
+        },
+        "required": [
+          "origin"
+        ]
+      },
+      "interact-finish": {
+        "title": "finish",
+        "type": "object",
+        "description": "Indicates how the client instance can receive an indication that interaction has finished at the AS.",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "redirect"
+            ],
+            "description": "The callback method that the AS will use to contact the client instance."
+          },
+          "uri": {
+            "type": "string",
+            "format": "uri",
+            "description": "Indicates the URI that the AS will either send the RO to after interaction or send an HTTP POST request."
+          },
+          "nonce": {
+            "type": "string",
+            "description": "Unique value to be used in the calculation of the \"hash\" query parameter sent to the callback URI, must be sufficiently random to be unguessable by an attacker.  MUST be generated by the client instance as a unique value for this request."
+          }
+        },
+        "required": [
+          "method",
+          "uri",
+          "nonce"
+        ]
       },
       "interact-response": {
-        "title": "interact-response",
+        "title": "Interaction response",
         "type": "object",
+        "description": "Instructions for the interaction methods the AS offers for this grant. The AS returns the fields for each interaction method it supports from the client instance's `interact.start`: `redirect` and `finish` for the `redirect` method, and `spc` for the `spc` method. At least one method MUST be present. If the AS offers both, the client instance can try SPC first and fall back to the redirect.",
         "properties": {
           "redirect": {
             "type": "string",
@@ -1131,11 +1364,143 @@
           "finish": {
             "type": "string",
             "description": "Unique key to secure the callback."
+          },
+          "spc": {
+            "$ref": "#/components/schemas/spc-payment-parameters"
+          }
+        },
+        "anyOf": [
+          {
+            "title": "Redirect interaction",
+            "required": [
+              "redirect",
+              "finish"
+            ]
+          },
+          {
+            "title": "SPC interaction",
+            "required": [
+              "spc"
+            ]
+          }
+        ]
+      },
+      "spc-payment-parameters": {
+        "title": "SPC payment parameters",
+        "type": "object",
+        "description": "Parameters the client instance passes to the browser to run a [Secure Payment Confirmation](https://www.w3.org/TR/secure-payment-confirmation/) (SPC) flow. Returned when `spc` was requested in `interact.start`.\n\nAbout SPC: SPC is a W3C browser API that lets the RO confirm a payment with a passkey (WebAuthn credential) directly on the client instance's page, without being redirected to the AS. The browser shows the payee and amount in a native dialog the page cannot alter, and the RO approves with the passkey (e.g. biometrics). The signature covers the `challenge` and the displayed payment details, so it proves that the RO who holds the passkey approved this specific payment.\n\nWhere passkeys live: The RO's passkeys are registered with and stored by the identity provider (IdP) that authenticates the RO for the AS, not by the client instance. The AS does not need to store passkeys itself, but it MUST make sure the assertion is verified against the public key stored at the IdP (see the continuation request). `rpId` and `credentialIds` therefore refer to passkeys registered at the IdP. The IdP MUST only list signature algorithms that the party verifying the assertion supports.\n\nPasskey registration: Browsers only let a passkey be used in SPC on a page of another origin (the client instance's page) if the passkey was created with the WebAuthn `payment` extension (`isPayment: true`). The IdP MUST therefore register passkeys intended for SPC with the `payment` extension and with `userVerification` set to `required`. The AS MUST only return `credentialIds` of passkeys registered this way.\n\nPrivacy: Returning `spc` discloses the RO's credential IDs and instrument display name to the client instance before the RO is involved. Any client instance that knows the RO's wallet address could request them, and credential IDs are stable identifiers that can be used to recognize the RO across client instances. The AS MAY refuse to offer `spc` for a grant request based on its own determination, for example for unknown or untrusted client instances, after too many requests, or because the RO has not opted in. If it refuses and the client instance also requested `redirect`, the AS returns only the `redirect` interaction. If `spc` was the only requested interaction method, the AS responds with an `invalid_interaction` error. The same applies to grant requests that do not include an `outgoing-payment` access item, for which the AS MUST NOT offer `spc`.\n\nClient instance flow: The client instance passes these values to `new PaymentRequest(...)` with the `secure-payment-confirmation` payment method (`challenge` and `credentialIds` decoded from base64url to bytes, and `total` passed as the payment details' `total.amount`). It calls `request.show()`, calls `response.complete()`, and sends `response.details.toJSON()` in the continuation request as `spc`.",
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "description": "Base64url-encoded random challenge, unique to this grant, generated by the AS (or IdP). The passkey assertion signs it, which binds the assertion to this grant and prevents replay."
+          },
+          "rpId": {
+            "type": "string",
+            "description": "The WebAuthn relying party identifier (RP ID) the RO's passkeys are registered under at the IdP. The browser only offers passkeys bound to this RP ID."
+          },
+          "credentialIds": {
+            "type": "array",
+            "description": "Base64url-encoded IDs of the RO's passkeys, registered at the IdP with the `payment` extension, that can be used to confirm the payment.",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          },
+          "instrument": {
+            "type": "object",
+            "description": "Payment instrument information that the browser displays to the RO.",
+            "properties": {
+              "displayName": {
+                "type": "string",
+                "description": "Name of the payment instrument, e.g. the RO's account, shown by the browser and covered by the passkey signature. For recurring grants and grants without an amount limit, it is RECOMMENDED to include these terms (see `total`)."
+              },
+              "icon": {
+                "type": "string",
+                "format": "uri",
+                "description": "URL of an icon representing the payment instrument. Required and non-empty in SPC. The browser aborts the flow if the icon cannot be loaded."
+              }
+            },
+            "required": [
+              "displayName",
+              "icon"
+            ]
+          },
+          "payeeName": {
+            "type": "string",
+            "description": "Name of the payee that the browser displays to the RO. If known to the AS, it SHOULD be the `publicName` of the receiver's wallet address."
+          },
+          "payeeOrigin": {
+            "type": "string",
+            "format": "uri",
+            "description": "Origin of the payee (scheme, host and optional port, e.g. `https://shop.example.com`) that the browser displays to the RO. It MUST be the `origin` the client instance declared in `interact.spc`. On continuation, the AS checks that it equals `clientDataJSON.payment.topOrigin`."
+          },
+          "total": {
+            "type": "object",
+            "description": "The amount the RO confirms. The client instance passes it as the payment details' `total.amount`. `value` MUST be a decimal number string, as required by the Payment Request API. The `currency` MUST be a valid ISO4217 3-letter code, otherwise SPC should not be offered.\n\nHow the AS derives `total` from the grant is implementation-defined. It is RECOMMENDED that the AS:\n\n- **Debit amount limit:** uses the asset code of `debitAmount` as `currency`, and its value converted with its asset scale as `value` (e.g. `500` with scale `2` becomes `5.00`).\n- **Receive amount limit only:** uses the asset code of `receiveAmount` as `currency` and its converted value as `value`, so the amount is shown in the receive currency. As fees may incur, `instrument.displayName` could indicate that the final amount may be higher.\n- **Interval:** uses the amount for a single interval as `value`, and includes the interval in `instrument.displayName` (e.g. `Alice's Wallet Account · 5.00 USD per month, 12 times`). `instrument.displayName` is shown by the browser and covered by the passkey signature, so the RO's approval of the recurring terms is signed and cannot be mistaken for a one-time payment.\n- **No amount limit:** sets `value` to `0`, because the field cannot express an unlimited amount, and states in `instrument.displayName` that the grant has no amount limit, for the same reason.",
+            "properties": {
+              "currency": {
+                "type": "string",
+                "description": "Currency code. The asset code of the debit amount, or of the receive amount if the grant only limits the receive amount."
+              },
+              "value": {
+                "type": "string",
+                "description": "Decimal amount string derived from the amount value and asset scale (e.g. `5.00`)."
+              }
+            },
+            "required": [
+              "currency",
+              "value"
+            ]
+          },
+          "timeout": {
+            "type": "integer",
+            "description": "Time in milliseconds the browser gives the RO to confirm. Optional, as in SPC; if absent, the client instance omits it and the browser uses its default. The AS MAY expire the challenge independently of this value."
           }
         },
         "required": [
-          "redirect",
-          "finish"
+          "challenge",
+          "rpId",
+          "credentialIds",
+          "instrument",
+          "payeeOrigin",
+          "total"
+        ]
+      },
+      "spc-assertion": {
+        "title": "SPC assertion",
+        "type": "object",
+        "description": "The passkey assertion produced by the browser: a WebAuthn `PublicKeyCredential` serialized as JSON (`response.details.toJSON()` from the SPC `PaymentRequest`). The client instance forwards it unchanged and cannot verify it itself. The AS verifies it as described for the continuation request: against the challenge and payment details it issued and the RO's public key stored at the IdP.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Base64url-encoded ID of the passkey used. The AS uses it to look up the public key at the IdP and checks that it is one of the `credentialIds` offered for this grant."
+          },
+          "response": {
+            "type": "object",
+            "properties": {
+              "clientDataJSON": {
+                "type": "string",
+                "description": "Base64url-encoded JSON collected by the browser: the operation type (`payment.get`), the `challenge`, the caller's `origin`, and a `payment` member with the `rpId`, `topOrigin`, `payeeName`, `payeeOrigin`, `total` and `instrument` that the browser showed. The AS checks these against the values it issued for this grant (see the continuation request)."
+              },
+              "authenticatorData": {
+                "type": "string",
+                "description": "Base64url-encoded authenticator data (RP ID hash, flags such as user presence and verification, signature counter). Part of the signed data."
+              },
+              "signature": {
+                "type": "string",
+                "description": "Base64url-encoded assertion signature."
+              }
+            },
+            "required": [
+              "clientDataJSON",
+              "authenticatorData",
+              "signature"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "response"
         ]
       },
       "interval": {
@@ -1428,6 +1793,27 @@
                 "type": "string",
                 "enum": [
                   "invalid_request"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "error-invalid-interaction": {
+        "title": "Invalid interaction",
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "description": {
+                "type": "string",
+                "description": "Details on why the interaction is invalid, e.g. the AS does not offer any of the requested interaction methods for this grant request (including `spc` requested for a grant without an `outgoing-payment` access item), or the SPC assertion failed verification (unknown, expired or already used challenge, credential not offered for this grant, mismatching payment details, or invalid signature)."
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_interaction"
                 ]
               }
             }
